@@ -1,0 +1,604 @@
+-- --- AYARLAR ---
+_G.LinkvertiseLink = "https://link-center.net/6246624/LEAN7E4XSFyQ" 
+
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local Mouse = LocalPlayer:GetMouse()
+local Camera = workspace.CurrentCamera
+local RunService = game:GetService("RunService")
+local CoreGui = game:GetService("CoreGui")
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+
+-- --- SETTINGS & CONFIG ---
+local Config = {
+	Cooldown = 2,
+	CanUse = true,
+	SpawnDelay = 1.0 -- Gold Bomb ele gelme süresi
+}
+
+-- MM2 Bomb Ayarları
+local MM2Config = {
+	Cooldown = 2,
+	CanUse = true,
+	SpawnDelay = 1.0 -- MM2 Bomb ele gelme süresi
+}
+
+local CurrentDroppedBomb = nil 
+local CurrentDroppedMM2Bomb = nil
+local SpeedGlitchActive = false
+local SpeedValue = 100
+local JumpPowerActive = false
+local JumpValue = 50
+local ESP_Enabled = false
+local WallHopActive = false
+
+local FlyActive = false
+local FlySpeed = 50 
+local FlyBodyGyro, FlyBodyVelocity
+local ScriptLoaded = true 
+
+-- --- ENTEGRE EDİLEN YENİ DEĞİŞKENLER (LEGACY) ---
+local LegacyNoclipActive = false
+local LegacyLoopGodmodeActive = false
+local LegacyTargetPlayerName = ""
+
+-- --- BOMBA MODELLEME FONKSİYONLARI ---
+local function BuildC4()
+	local Main = Instance.new("Part")
+	Main.Name = "Handle"
+	Main.Size = Vector3.new(1.8, 0.7, 1.2) 
+	Main.Color = Color3.fromRGB(255, 180, 50) 
+	Main.Material = Enum.Material.Metal
+	Main.CanCollide = true 
+	return Main
+end
+
+local function BuildMM2Bomb()
+	local Main = Instance.new("Part")
+	Main.Name = "Handle"
+	Main.Size = Vector3.new(1.8, 0.7, 1.2) 
+	Main.Color = Color3.fromRGB(150, 150, 150) 
+	Main.Material = Enum.Material.Metal
+	Main.CanCollide = true 
+	return Main
+end
+
+-- --- BOMBA VERME FONKSİYONLARI ---
+local function GiveTool(overrideDelay)
+    if not ScriptLoaded then return end
+
+    local waitTime = overrideDelay or Config.SpawnDelay
+    if waitTime > 0 then task.wait(waitTime) end
+
+    local char = LocalPlayer.Character
+    if not char then return end
+    
+    if LocalPlayer.Backpack:FindFirstChild("Gold Bomb") or char:FindFirstChild("Gold Bomb") then return end
+
+	local Tool = Instance.new("Tool")
+	Tool.Name = "Gold Bomb"
+	Tool.RequiresHandle = true
+	Tool.CanBeDropped = false
+	Tool.Grip = CFrame.new(0, -0.2, 0.2) * CFrame.Angles(0, math.rad(180), 0)
+	
+	local C4Part = BuildC4()
+	C4Part.Parent = Tool
+	
+	Tool.Activated:Connect(function()
+		if not Config.CanUse then return end
+		local currentChar = LocalPlayer.Character
+		local hrp = currentChar and currentChar:FindFirstChild("HumanoidRootPart")
+		if not hrp then return end
+		
+		Config.CanUse = false
+		
+		if CurrentDroppedBomb and CurrentDroppedBomb.Parent then 
+			CurrentDroppedBomb:Destroy() 
+		end
+		
+		local d_handle = BuildC4()
+		d_handle.CFrame = hrp.CFrame * CFrame.new(0, -2.5, -2)
+		d_handle.Parent = game.Workspace
+		CurrentDroppedBomb = d_handle 
+
+		local att = Instance.new("Attachment", d_handle)
+		local lv = Instance.new("LinearVelocity", d_handle)
+		lv.Attachment0 = att
+		lv.MaxForce = 500000
+		lv.VectorVelocity = ((Mouse.Hit.p - hrp.Position).Unit * 45) + Vector3.new(0, 15, 0)
+		
+		game.Debris:AddItem(lv, 0.15)
+		game.Debris:AddItem(att, 0.15)
+		
+		C4Part.Transparency = 1
+		
+		task.wait(Config.Cooldown)
+		
+		if CurrentDroppedBomb == d_handle and d_handle.Parent then 
+			d_handle:Destroy() 
+			CurrentDroppedBomb = nil
+		end
+		
+		C4Part.Transparency = 0
+		Config.CanUse = true
+	end)
+	
+	Tool.Parent = char
+end
+
+local function GiveMM2Tool(overrideDelay)
+    if not ScriptLoaded then return end
+
+    local waitTime = overrideDelay or MM2Config.SpawnDelay
+    if waitTime > 0 then task.wait(waitTime) end
+
+    local char = LocalPlayer.Character
+    if not char then return end
+
+    if LocalPlayer.Backpack:FindFirstChild("MM2 Bomb") or char:FindFirstChild("MM2 Bomb") then return end
+
+	local Tool = Instance.new("Tool")
+	Tool.Name = "MM2 Bomb"
+	Tool.RequiresHandle = true
+	Tool.CanBeDropped = false
+	Tool.Grip = CFrame.new(0, -0.2, 0.2) * CFrame.Angles(0, math.rad(180), 0)
+	
+	local C4Part = BuildMM2Bomb()
+	C4Part.Parent = Tool
+	
+	Tool.Activated:Connect(function()
+		if not MM2Config.CanUse then return end
+		local currentChar = LocalPlayer.Character
+		local hrp = currentChar and currentChar:FindFirstChild("HumanoidRootPart")
+		if not hrp then return end
+		
+		MM2Config.CanUse = false
+		
+		if CurrentDroppedMM2Bomb and CurrentDroppedMM2Bomb.Parent then 
+			CurrentDroppedMM2Bomb:Destroy() 
+		end
+		
+		local d_handle = BuildMM2Bomb()
+		d_handle.CFrame = hrp.CFrame * CFrame.new(0, -2.5, -2)
+		d_handle.Parent = game.Workspace
+		CurrentDroppedMM2Bomb = d_handle 
+
+		local att = Instance.new("Attachment", d_handle)
+		local lv = Instance.new("LinearVelocity", d_handle)
+		lv.Attachment0 = att
+		lv.MaxForce = 500000
+		lv.VectorVelocity = ((Mouse.Hit.p - hrp.Position).Unit * 45) + Vector3.new(0, 15, 0)
+		
+		game.Debris:AddItem(lv, 0.15)
+		game.Debris:AddItem(att, 0.15)
+		
+		C4Part.Transparency = 1
+		
+		task.wait(MM2Config.Cooldown)
+		
+		if CurrentDroppedMM2Bomb == d_handle and d_handle.Parent then 
+			d_handle:Destroy() 
+			CurrentDroppedMM2Bomb = nil
+		end
+		
+		C4Part.Transparency = 0
+		MM2Config.CanUse = true
+	end)
+	
+	Tool.Parent = LocalPlayer.Backpack
+end
+
+-- --- HELPERS FOR LEGACY ENTEGRATION ---
+local function GetPlayerByName(nameStr)
+    for _, v in pairs(Players:GetPlayers()) do
+        if string.find(v.Name:lower(), nameStr:lower()) or v.DisplayName:lower():sub(1, #nameStr) == nameStr:lower() then
+            return v
+        end
+    end
+    return nil
+end
+
+-- --- MAIN SCRIPT LOAD FUNCTION ---
+local function LoadMainScript()
+    task.spawn(GiveTool)
+    task.spawn(GiveMM2Tool)
+
+    -- --- MM2 ROLE & ESP SYSTEM ---
+    local function GetPlayerRole(player)
+        if not player then return "Innocent" end
+        local backpack = player:FindFirstChild("Backpack")
+        local character = player.Character
+        
+        if (backpack and backpack:FindFirstChild("Knife")) or (character and character:FindFirstChild("Knife")) then
+            return "Murderer"
+        elseif (backpack and backpack:FindFirstChild("Gun")) or (character and character:FindFirstChild("Gun")) then
+            return "Sheriff"
+        end
+        return "Innocent"
+    end
+
+    task.spawn(function()
+        while task.wait(0.1) do
+            for _, player in pairs(Players:GetPlayers()) do
+                if player ~= LocalPlayer and player.Character then
+                    local char = player.Character
+                    local highlight = char:FindFirstChild("LoxyESP")
+                    
+                    if ESP_Enabled then
+                        if not highlight then
+                            highlight = Instance.new("Highlight")
+                            highlight.Name = "LoxyESP"
+                            highlight.FillTransparency = 0.4
+                            highlight.OutlineTransparency = 0
+                            highlight.Parent = char
+                        end
+                        
+                        local role = GetPlayerRole(player)
+                        local targetColor = Color3.fromRGB(0, 255, 0)
+                        
+                        if role == "Murderer" then
+                            targetColor = Color3.fromRGB(255, 0, 0)
+                        elseif role == "Sheriff" then
+                            targetColor = Color3.fromRGB(0, 0, 255)
+                        end
+                        
+                        if highlight.FillColor ~= targetColor then
+                            highlight.FillColor = targetColor
+                            highlight.OutlineColor = targetColor
+                        end
+                    else
+                        if highlight then highlight:Destroy() end
+                    end
+                end
+            end
+        end
+    end)
+
+    -- --- RAYFIELD UI LOAD ---
+    local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
+    local Window = Rayfield:CreateWindow({
+       Name = "Project Reverse | Loxy Hub v4.0",
+       LoadingTitle = "Project Reverse System",
+       LoadingSubtitle = "Welcome, " .. LocalPlayer.Name,
+       ConfigurationSaving = { Enabled = false }
+    })
+
+    local MainTab = Window:CreateTab("Main & Combat", 4483362458)
+    local MovementTab = Window:CreateTab("Movement", 4483362458)
+    local LegacyTab = Window:CreateTab("Legacy Features", 4483362458)
+    local CreditsTab = Window:CreateTab("Credits", 4483362458)
+
+    -- --- MAIN TAB ELEMENTS ---
+    MainTab:CreateSection("Combat System")
+
+    MainTab:CreateToggle({
+       Name = "Player ESP (Role Detection)",
+       CurrentValue = false,
+       Flag = "ESP_Toggle",
+       Callback = function(Value)
+          ESP_Enabled = Value
+          if not Value then
+              for _, p in pairs(Players:GetPlayers()) do
+                  if p.Character and p.Character:FindFirstChild("LoxyESP") then
+                      p.Character.LoxyESP:Destroy()
+                  end
+              end
+          end
+       end,
+    })
+
+    -- --- GOLD BOMB AYARLARI ---
+    MainTab:CreateSection("Gold Bomb Exploits")
+    
+    MainTab:CreateButton({ 
+        Name = "Spawn Gold Bomb", 
+        Callback = function() 
+            task.spawn(GiveTool, 0)
+        end 
+    })
+
+    MainTab:CreateInput({
+       Name = "Gold Bomb Cooldown (Fırlatma Sınırı)",
+       PlaceholderText = "Mevcut: " .. tostring(Config.Cooldown),
+       RemoveTextAfterFocusLost = false,
+       Callback = function(Text)
+          local num = tonumber(Text)
+          if num then Config.Cooldown = num end
+       end,
+    })
+
+    MainTab:CreateInput({
+       Name = "Gold Bomb Spawn Delay (Ele Gelme Süresi)",
+       PlaceholderText = "Mevcut: " .. tostring(Config.SpawnDelay),
+       RemoveTextAfterFocusLost = false,
+       Callback = function(Text)
+          local num = tonumber(Text)
+          if num then Config.SpawnDelay = num end
+       end,
+    })
+
+    -- --- MM2 BOMB AYARLARI ---
+    MainTab:CreateSection("MM2 Bomb Exploits")
+
+    MainTab:CreateButton({ 
+        Name = "Spawn MM2 Bomb", 
+        Callback = function() 
+            task.spawn(GiveMM2Tool, 0)
+        end 
+    })
+
+    MainTab:CreateInput({
+       Name = "MM2 Bomb Cooldown (Fırlatma Sınırı)",
+       PlaceholderText = "Mevcut: " .. tostring(MM2Config.Cooldown),
+       RemoveTextAfterFocusLost = false,
+       Callback = function(Text)
+          local num = tonumber(Text)
+          if num then MM2Config.Cooldown = num end
+       end,
+    })
+
+    MainTab:CreateInput({
+       Name = "MM2 Bomb Spawn Delay (Ele Gelme Süresi)",
+       PlaceholderText = "Mevcut: " .. tostring(MM2Config.SpawnDelay),
+       RemoveTextAfterFocusLost = false,
+       Callback = function(Text)
+          local num = tonumber(Text)
+          if num then MM2Config.SpawnDelay = num end
+       end,
+    })
+
+    -- --- MOVEMENT TAB ELEMENTS ---
+    MovementTab:CreateSection("Speed Modification")
+    MovementTab:CreateToggle({
+       Name = "Enable Speed Glitch",
+       CurrentValue = false,
+       Flag = "Speed_Toggle",
+       Callback = function(Value) 
+          SpeedGlitchActive = Value 
+          if not Value and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
+              LocalPlayer.Character.Humanoid.WalkSpeed = 16
+          end
+       end,
+    })
+
+    MovementTab:CreateInput({
+       Name = "Custom Speed Value",
+       PlaceholderText = "Default: 100",
+       RemoveTextAfterFocusLost = false,
+       Callback = function(Text)
+          local num = tonumber(Text)
+          SpeedValue = num or 16
+       end,
+    })
+
+    MovementTab:CreateSection("Jump Modification")
+    MovementTab:CreateToggle({
+       Name = "Enable Custom Jump",
+       CurrentValue = false,
+       Flag = "Jump_Toggle",
+       Callback = function(Value) JumpPowerActive = Value end,
+    })
+
+    MovementTab:CreateInput({
+       Name = "Custom Jump Power",
+       PlaceholderText = "Default: 50",
+       RemoveTextAfterFocusLost = false,
+       Callback = function(Text)
+          local num = tonumber(Text)
+          JumpValue = num or 50
+       end,
+    })
+
+    MovementTab:CreateSection("Flight Controls")
+    MovementTab:CreateToggle({
+       Name = "Bypass Fly",
+       CurrentValue = false,
+       Flag = "Fly_Toggle",
+       Callback = function(Value)
+          FlyActive = Value
+          local char = LocalPlayer.Character
+          local hrp = char and char:FindFirstChild("HumanoidRootPart")
+          local hum = char and char:FindFirstChild("Humanoid")
+          if not hrp or not hum then return end
+
+          if FlyActive then
+              FlyBodyGyro = Instance.new("BodyGyro", hrp)
+              FlyBodyGyro.P = 9e4; FlyBodyGyro.maxTorque = Vector3.new(9e9, 9e9, 9e9); FlyBodyGyro.cframe = hrp.CFrame
+              FlyBodyVelocity = Instance.new("BodyVelocity", hrp)
+              FlyBodyVelocity.velocity = Vector3.new(0, 0.1, 0); FlyBodyVelocity.maxForce = Vector3.new(9e9, 9e9, 9e9)
+              hum.PlatformStand = true
+          else
+              if FlyBodyGyro then FlyBodyGyro:Destroy() end
+              if FlyBodyVelocity then FlyBodyVelocity:Destroy() end
+              hum.PlatformStand = false
+          end
+       end,
+    })
+
+    MovementTab:CreateInput({
+       Name = "Custom Fly Speed",
+       PlaceholderText = "Default: 50",
+       RemoveTextAfterFocusLost = false,
+       Callback = function(Text)
+          local num = tonumber(Text)
+          FlySpeed = num or 50
+       end,
+    })
+
+    MovementTab:CreateSection("Premium Tweaks")
+    MovementTab:CreateToggle({
+       Name = "WallHop Premium (V3)",
+       CurrentValue = false,
+       Flag = "WallHop_Toggle",
+       Callback = function(Value) WallHopActive = Value end,
+    })
+
+    -- --- LEGACY TAB ELEMENTS ---
+    LegacyTab:CreateSection("Legacy Exploits")
+
+    LegacyTab:CreateInput({
+       Name = "Target Player Name (TP)",
+       PlaceholderText = "Enter user name...",
+       RemoveTextAfterFocusLost = false,
+       Callback = function(Text)
+          LegacyTargetPlayerName = Text
+       end,
+    })
+
+    LegacyTab:CreateButton({
+       Name = "TP to Player",
+       Callback = function()
+          local target = GetPlayerByName(LegacyTargetPlayerName)
+          if target and target.Character and target.Character:FindFirstChild("Torso") then
+              local myChar = LocalPlayer.Character
+              if myChar then
+                  myChar:MoveTo(target.Character.Torso.Position)
+              end
+          end
+       end,
+    })
+
+    LegacyTab:CreateButton({
+       Name = "TP Coins (MM2)",
+       Callback = function()
+          task.spawn(function()
+              for i = 10, 1, -1 do
+                  local char = LocalPlayer.Character
+                  local torso = char and char:FindFirstChild("Torso")
+                  if torso then
+                      for _, v in pairs(workspace:GetChildren()) do
+                          local container = v:FindFirstChild("CoinContainer")
+                          if container then
+                              for _, coin in pairs(container:GetChildren()) do
+                                  if coin:IsA("BasePart") then
+                                      coin.CFrame = torso.CFrame
+                                  end
+                              end
+                          end
+                      end
+                  end
+                  task.wait(0.7)
+              end
+          end)
+       end,
+    })
+
+    LegacyTab:CreateButton({
+       Name = "Bring Gun",
+       Callback = function()
+          local char = LocalPlayer.Character
+          local hrp = char and char:FindFirstChild("HumanoidRootPart")
+          local gunDrop = workspace:FindFirstChild("GunDrop")
+          if hrp and gunDrop and gunDrop:IsA("BasePart") then
+              gunDrop.CFrame = hrp.CFrame + Vector3.new(2, 0, 0)
+          end
+       end,
+    })
+
+    LegacyTab:CreateToggle({
+       Name = "Noclip (Legacy)",
+       CurrentValue = false,
+       Flag = "LegacyNoclip_Toggle",
+       Callback = function(Value)
+          LegacyNoclipActive = Value
+       end,
+    })
+
+    LegacyTab:CreateToggle({
+       Name = "Loop Godmode",
+       CurrentValue = false,
+       Flag = "LoopGodmode_Toggle",
+       Callback = function(Value)
+          LegacyLoopGodmodeActive = Value
+       end,
+    })
+
+    -- --- CREDITS TAB ---
+    CreditsTab:CreateSection("Authors")
+    CreditsTab:CreateLabel("Loxy Hub - Project Reverse")
+    CreditsTab:CreateLabel("Legacy Features Entegrated: Psykek#3180")
+
+    -- --- MAIN LOOPS ---
+    RunService.RenderStepped:Connect(function()
+        local char = LocalPlayer.Character
+        local hrp = char and char:FindFirstChild("HumanoidRootPart")
+        local hum = char and char:FindFirstChild("Humanoid")
+        
+        -- Speed Glitch Loop
+        if SpeedGlitchActive and hum then hum.WalkSpeed = SpeedValue end
+
+        -- Jump Modifier Loop
+        if JumpPowerActive and hum then
+            hum.UseJumpPower = true
+            hum.JumpPower = JumpValue
+        end
+
+        -- Fly Loop
+        if FlyActive and hrp and hum and FlyBodyVelocity and FlyBodyGyro then
+            FlyBodyGyro.cframe = Camera.CFrame
+            if hum.MoveDirection.Magnitude > 0 then
+                local flyDirection = Camera.CFrame:VectorToWorldSpace(Vector3.new(hum.MoveDirection.X, 0, hum.MoveDirection.Z))
+                if hum.MoveDirection.Z < 0 then
+                    FlyBodyVelocity.velocity = Camera.CFrame.LookVector * FlySpeed
+                elseif hum.MoveDirection.Z > 0 then
+                    FlyBodyVelocity.velocity = -Camera.CFrame.LookVector * FlySpeed
+                else
+                    FlyBodyVelocity.velocity = flyDirection * FlySpeed
+                end
+            else
+                FlyBodyVelocity.velocity = Vector3.new(0, 0.1, 0)
+            end
+        end
+
+        -- WallHop Loop
+        if WallHopActive and hrp and hum then
+            local rayOrigin = hrp.Position
+            local rayDirection = hrp.CFrame.LookVector * 2.5
+            local raycastParams = RaycastParams.new()
+            raycastParams.FilterDescendantsInstances = {char}
+            raycastParams.FilterType = Enum.RaycastFilterType.Exclude
+
+            local raycastResult = workspace:Raycast(rayOrigin, rayDirection, raycastParams)
+            if raycastResult and hum.MoveDirection.Magnitude > 0 then
+                hrp.Velocity = Vector3.new(hrp.Velocity.X, 45, hrp.Velocity.Z)
+            end
+        end
+
+        -- Noclip Legacy Loop
+        if LegacyNoclipActive and char then
+            for _, v in pairs(char:GetChildren()) do
+                if v:IsA("BasePart") then
+                    v.CanCollide = false
+                elseif v:IsA("Model") and v:FindFirstChild("Head") then
+                    v.Head.CanCollide = false
+                end
+            end
+        end
+    end)
+
+    -- --- LOOP GODMODE BACKEND LOOP ---
+    task.spawn(function()
+        while task.wait(1) do
+            if LegacyLoopGodmodeActive then
+                local char = LocalPlayer.Character
+                local hum = char and char:FindFirstChild("Humanoid")
+                if hum then
+                    hum:Destroy()
+                    Instance.new("Humanoid", char)
+                end
+            end
+        end
+    end)
+end
+
+-- Scripti Başlat
+task.spawn(LoadMainScript)
+
+-- Yeniden doğma kontrolü
+LocalPlayer.CharacterAdded:Connect(function() 
+    if ScriptLoaded then
+        task.spawn(GiveTool) 
+        task.spawn(GiveMM2Tool)
+    end
+end)
+
